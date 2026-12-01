@@ -425,7 +425,6 @@ dependencies = [
  "fnv_rs",
  "lz4",
  "md5",
- "once_cell",
  "pretty_assertions",
  "pyo3",
  "regex",

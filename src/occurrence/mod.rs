@@ -1,8 +1,8 @@
 use std::collections::HashMap;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use once_cell::sync::Lazy;
 use pyo3::{pyclass, pymethods, PyErr};
 use serde::Serialize;
 use uuid::Uuid;
@@ -424,7 +424,7 @@ pub struct Event {
 }
 
 // Static lazy HashMap for issue titles
-pub static ISSUE_TITLES: Lazy<HashMap<&'static str, CategoryMetadata>> = Lazy::new(|| {
+pub static ISSUE_TITLES: LazyLock<HashMap<&'static str, CategoryMetadata>> = LazyLock::new(|| {
     HashMap::from([
         (
             BASE64_DECODE,

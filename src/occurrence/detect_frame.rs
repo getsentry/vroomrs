@@ -1,5 +1,4 @@
-use once_cell::sync::Lazy;
-use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
+use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::LazyLock, time::Duration};
 
 use crate::{
     frame::Frame,
@@ -194,9 +193,9 @@ impl DetectFrameOptions for DetectAndroidFrameOptions {
 }
 
 /// Platform-specific frame detection job configurations.
-pub static DETECT_FRAME_JOBS: Lazy<
+pub static DETECT_FRAME_JOBS: LazyLock<
     HashMap<String, Vec<Box<dyn DetectFrameOptions + Send + Sync>>>,
-> = Lazy::new(|| {
+> = LazyLock::new(|| {
     HashMap::from([
         // Node.js platform
         ("node".to_string(), vec![

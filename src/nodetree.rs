@@ -3,9 +3,9 @@ use std::{
     collections::{HashMap, HashSet},
     hash::Hasher,
     rc::Rc,
+    sync::LazyLock,
 };
 
-use once_cell::sync::Lazy;
 use pyo3::{pyclass, pymethods};
 
 use crate::frame::Frame;
@@ -481,19 +481,20 @@ fn is_symbolicated_frame(frame: &Frame) -> bool {
     })
 }
 
-pub(crate) static FUNCTION_DENY_LIST_BY_PLATFORM: Lazy<HashMap<String, HashSet<&'static str>>> =
-    Lazy::new(|| HashMap::from([("cocoa".to_string(), HashSet::from(["main"]))]));
+pub(crate) static FUNCTION_DENY_LIST_BY_PLATFORM: LazyLock<HashMap<String, HashSet<&'static str>>> =
+    LazyLock::new(|| HashMap::from([("cocoa".to_string(), HashSet::from(["main"]))]));
 
-pub(crate) static OBFUSCATION_SUPPORTED_PLATFORMS: Lazy<HashSet<String>> =
-    Lazy::new(|| HashSet::from(["android".to_string(), "java".to_string()]));
+pub(crate) static OBFUSCATION_SUPPORTED_PLATFORMS: LazyLock<HashSet<String>> =
+    LazyLock::new(|| HashSet::from(["android".to_string(), "java".to_string()]));
 
-pub(crate) static SYMBOLICATION_SUPPORTED_PLATFORMS: Lazy<HashSet<String>> = Lazy::new(|| {
-    HashSet::from([
-        "javascript".to_string(),
-        "node".to_string(),
-        "cocoa".to_string(),
-    ])
-});
+pub(crate) static SYMBOLICATION_SUPPORTED_PLATFORMS: LazyLock<HashSet<String>> =
+    LazyLock::new(|| {
+        HashSet::from([
+            "javascript".to_string(),
+            "node".to_string(),
+            "cocoa".to_string(),
+        ])
+    });
 
 #[cfg(test)]
 mod tests {

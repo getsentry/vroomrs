@@ -1,19 +1,19 @@
 mod python_std_lib;
 
-use std::{collections::HashSet, hash::Hasher};
+use std::{collections::HashSet, hash::Hasher, sync::LazyLock};
 
 use fnv_rs::Fnv64;
-use once_cell::sync::Lazy;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
-static WINDOWS_PATH_REGEX: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)^([a-z]:\\|\\\\)").unwrap());
-static PACKAGE_EXTENSION_REGEX: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"\.(dylib|so|a|dll|exe)$").unwrap());
-static JS_SYSTEM_PACKAGE_REGEX: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"node_modules|^(@moz-extension|chrome-extension)").unwrap());
-static COCOA_SYSTEM_PACKAGE: Lazy<HashSet<&'static str>> =
-    Lazy::new(|| HashSet::from(["Sentry", "hermes"]));
+static WINDOWS_PATH_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^([a-z]:\\|\\\\)").unwrap());
+static PACKAGE_EXTENSION_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\.(dylib|so|a|dll|exe)$").unwrap());
+static JS_SYSTEM_PACKAGE_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"node_modules|^(@moz-extension|chrome-extension)").unwrap());
+static COCOA_SYSTEM_PACKAGE: LazyLock<HashSet<&'static str>> =
+    LazyLock::new(|| HashSet::from(["Sentry", "hermes"]));
 
 #[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq, Eq)]
 pub struct Frame {
