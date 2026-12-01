@@ -1,8 +1,6 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::LazyLock};
 
-use once_cell::sync::Lazy;
-
-pub(crate) static PYTHON_STDLIB: Lazy<HashSet<&'static str>> = Lazy::new(|| {
+pub(crate) static PYTHON_STDLIB: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     HashSet::from([
         "__future__",
         "__hello__",
