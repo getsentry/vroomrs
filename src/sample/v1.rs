@@ -389,8 +389,9 @@ impl ProfileInterface for SampleProfile {
     }
 
     fn normalize(&mut self) {
+        let sdk_name = self.client_sdk.as_ref().map(|sdk| sdk.name.as_str());
         for frame in &mut self.profile.frames {
-            frame.normalize(&self.platform);
+            frame.normalize(&self.platform, sdk_name);
         }
         if self.platform.as_str() == "cocoa" {
             self.trim_cocoa_stacks();
