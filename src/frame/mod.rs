@@ -217,10 +217,11 @@ impl Frame {
     }
 
     fn is_cocoa_application_frame(&self, is_cocoa_profile: bool) -> bool {
+        let Some(package) = self.package.as_deref() else {
+            return false;
+        };
         let (is_main, _) = self.is_main();
-        if is_main {
-            // the main frame is found in the user package but should be treated
-            // as a system frame as it does not contain any user code
+        if is_main && !(is_cocoa_profile && flutter::is_dart_main(self, package)) {
             return false;
         }
 
@@ -230,9 +231,6 @@ impl Frame {
             return false;
         }
 
-        let Some(package) = self.package.as_deref() else {
-            return false;
-        };
         if flutter::is_cocoa_system_frame(self, package, is_cocoa_profile) {
             return false;
         }

@@ -16,8 +16,9 @@ static DART_FRAMEWORK_SOURCE: LazyLock<Regex> = LazyLock::new(|| {
         r"^(?:dart:|package:(?:flutter|sentry|sentry_flutter)/)",
         // Apps often have their own lib/ui directory. Only match these known dart:ui files.
         r"|^lib/ui/(?:hooks|platform_dispatcher)\.dart$",
-        // A monorepo with its own packages/flutter/lib can share the Flutter SDK's layout.
-        r"|(?:^|[/\\])(?:third_party[/\\]dart[/\\]sdk[/\\]lib|packages[/\\]flutter[/\\]lib",
+        r"|(?:^|[/\\])(?:third_party[/\\]dart[/\\]sdk[/\\]lib",
+        // Require src/ to avoid matching app files directly under packages/flutter/lib/.
+        r"|packages[/\\]flutter[/\\]lib[/\\]src",
         r"|\.pub-cache|Pub[/\\]Cache)[/\\]",
     ))
     .unwrap()
@@ -56,6 +57,16 @@ pub(super) fn is_dart_vm_stub(frame: &Frame) -> bool {
                     .iter()
                     .any(|prefix| name.starts_with(prefix))
             })
+}
+
+/// Dart's main() can contain application code, unlike the native Cocoa entry point.
+pub(super) fn is_dart_main(frame: &Frame, package: &str) -> bool {
+    frame.function.as_deref() == Some("main")
+        && cocoa_framework_executable(package) == Some("App")
+        && [frame.path.as_deref(), frame.file.as_deref()]
+            .into_iter()
+            .flatten()
+            .any(|source| source.ends_with(".dart"))
 }
 
 /// Whether a Cocoa frame belongs to the Flutter engine or non-app Dart code.
@@ -134,6 +145,12 @@ mod tests {
                 false,
             ),
             ("packages/flutter/lib/src/replay/scheduler.dart", false),
+            (
+                r"C:\sdk\packages\flutter\lib\src\widgets\binding.dart",
+                false,
+            ),
+            ("/demo/packages/flutter/lib/checkout.dart", true),
+            (r"C:\demo\packages\flutter\lib\checkout.dart", true),
             ("/demo/packages/flutter/example/lib/main.dart", true),
             ("package:provider/src/provider.dart", true),
             (
@@ -165,6 +182,39 @@ mod tests {
         let mut runner = frame("/Demo.app/Runner");
         runner.path = Some("third_party/dart/sdk/lib/async/zone.dart".into());
         assert_in_app(runner, true);
+    }
+
+    #[test]
+    fn cocoa_dart_main_ownership() {
+        let mac = "/Demo.app/Contents/Frameworks/App.framework/Versions/A/App";
+        for (image, function, path, file, in_app) in [
+            (
+                mac,
+                "main",
+                Some("/demo/lib/profile_probe.dart"),
+                None,
+                true,
+            ),
+            (APP, "main", None, Some("main.dart"), true),
+            (
+                APP,
+                "main",
+                Some("package:flutter/src/main.dart"),
+                None,
+                false,
+            ),
+            (APP, "main", Some("main.swift"), None, false),
+            (APP, "main", None, None, false),
+            (APP, "UIApplicationMain", Some("main.dart"), None, false),
+            ("/Demo.app/Runner", "main", Some("main.dart"), None, false),
+        ] {
+            let mut entry = frame(image);
+            entry.status = Some("symbolicated".into());
+            entry.function = Some(function.into());
+            entry.path = path.map(str::to_owned);
+            entry.file = file.map(str::to_owned);
+            assert_in_app(entry, in_app);
+        }
     }
 
     #[test]
