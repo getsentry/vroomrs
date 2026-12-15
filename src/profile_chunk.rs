@@ -273,6 +273,24 @@ impl ProfileChunk {
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
+    /// Serializes the profile chunk to JSON.
+    ///
+    /// Returns:
+    ///     bytes
+    ///         The profile chunk as UTF-8 encoded JSON, in the same form `compress` stores.
+    ///
+    /// Raises:
+    ///     ValueError: If the serialization fails.
+    ///
+    /// Example:
+    ///     >>> chunk = vroomrs.decompress_profile_chunk(binary_file.read())
+    ///     >>> json_bytes = chunk.to_json_bytes()
+    pub fn to_json_bytes(&self) -> PyResult<Vec<u8>> {
+        self.profile
+            .to_json_vec()
+            .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+    }
+
     /// Extracts function metrics from the profile chunk.
     ///
     /// This method analyzes the call tree and extracts metrics for each function,

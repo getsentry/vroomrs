@@ -190,6 +190,22 @@ class Profile:
             ...     binary_file.write(compressed_profile)
         """
         ...
+
+    def to_json_bytes(self) -> bytes:
+        """
+        Serializes the profile to JSON.
+
+        Returns:
+            bytes: The profile as UTF-8 encoded JSON, in the same form `compress` stores.
+
+        Raises:
+            ValueError: If the serialization fails.
+
+        Example:
+            >>> profile = vroomrs.decompress_profile(binary_file.read())
+            >>> json_bytes = profile.to_json_bytes()
+        """
+        ...
     
     def extract_functions_metrics(self, min_depth: int, filter_system_frames: bool, max_unique_functions: Optional[int] = None, filter_non_leaf_functions: bool = True, generate_stack_fingerprints: bool = False) -> List["CallTreeFunction"]:
         """
@@ -424,6 +440,22 @@ class ProfileChunk:
             >>> compressed_profile = profile.compress()
             >>> with open("profile_compressed.lz4", "wb+") as binary_file:
             ...     binary_file.write(compressed_profile)
+        """
+        ...
+
+    def to_json_bytes(self) -> bytes:
+        """
+        Serializes the profile chunk to JSON.
+
+        Returns:
+            bytes: The profile chunk as UTF-8 encoded JSON, in the same form `compress` stores.
+
+        Raises:
+            ValueError: If the serialization fails.
+
+        Example:
+            >>> chunk = vroomrs.decompress_profile_chunk(binary_file.read())
+            >>> json_bytes = chunk.to_json_bytes()
         """
         ...
     

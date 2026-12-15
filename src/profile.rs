@@ -263,6 +263,24 @@ impl Profile {
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
+    /// Serializes the profile to JSON.
+    ///
+    /// Returns:
+    ///     bytes
+    ///         The profile as UTF-8 encoded JSON, in the same form `compress` stores.
+    ///
+    /// Raises:
+    ///     ValueError: If the serialization fails.
+    ///
+    /// Example:
+    ///     >>> profile = vroomrs.decompress_profile(binary_file.read())
+    ///     >>> json_bytes = profile.to_json_bytes()
+    pub fn to_json_bytes(&self) -> PyResult<Vec<u8>> {
+        self.profile
+            .to_json_vec()
+            .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+    }
+
     /// Extracts function metrics from the profile.
     ///
     /// This method analyzes the call tree and extracts metrics for each function,
