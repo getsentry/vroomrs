@@ -216,7 +216,7 @@ impl Frame {
                 .is_some_and(|path| path.is_empty() || !JS_SYSTEM_PACKAGE_REGEX.is_match(path))
     }
 
-    fn is_cocoa_application_frame(&self, is_flutter_profile: bool) -> bool {
+    fn is_cocoa_application_frame(&self, is_cocoa_profile: bool) -> bool {
         let (is_main, _) = self.is_main();
         if is_main {
             // the main frame is found in the user package but should be treated
@@ -233,7 +233,7 @@ impl Frame {
         let Some(package) = self.package.as_deref() else {
             return false;
         };
-        if flutter::is_cocoa_system_frame(self, package, is_flutter_profile) {
+        if flutter::is_cocoa_system_frame(self, package, is_cocoa_profile) {
             return false;
         }
         is_cocoa_application_package(package)
@@ -316,7 +316,7 @@ impl Frame {
                 && self.function.as_deref().is_none_or(str::is_empty))
     }
 
-    fn set_in_app(&mut self, p: &str, sdk_name: Option<&str>) {
+    fn set_in_app(&mut self, p: &str) {
         // for react-native the in_app field seems to be messed up most of the times,
         // with system libraries and other frames that are clearly system frames
         // labelled as `in_app`.
@@ -332,9 +332,7 @@ impl Frame {
         let is_application = match self.platform.as_ref().unwrap().as_str() {
             "node" => self.is_node_application_frame(),
             "javascript" => self.is_javascript_application_frame(),
-            "cocoa" => self.is_cocoa_application_frame(
-                p == "cocoa" && sdk_name == Some("sentry.cocoa.flutter"),
-            ),
+            "cocoa" => self.is_cocoa_application_frame(p == "cocoa"),
             "rust" => self.is_rust_application_frame(),
             "python" => self.is_python_application_frame(),
             "php" => self.is_php_application_frame(),
@@ -368,11 +366,11 @@ impl Frame {
         }
     }
 
-    pub fn normalize(&mut self, p: &str, sdk_name: Option<&str>) {
+    pub fn normalize(&mut self, p: &str) {
         // Call order is important since set_in_app uses status and platform
         self.set_status();
         self.set_platform(p);
-        self.set_in_app(p, sdk_name);
+        self.set_in_app(p);
     }
 
     /// Returns the module name if present, otherwise returns the trimmed package name.
@@ -496,7 +494,7 @@ mod tests {
         ];
 
         for test_case in test_cases {
-            let is_app = test_case.frame.is_cocoa_application_frame(false);
+            let is_app = test_case.frame.is_cocoa_application_frame(true);
             assert_eq!(
                 is_app, test_case.is_application,
                 "test: {}\nexpected: {} - got: {}",
@@ -1249,7 +1247,7 @@ mod tests {
             package: Some("system/lib64/libhwui.so".to_string()),
             ..Default::default()
         };
-        sys.normalize("android", None);
+        sys.normalize("android");
         assert_eq!(sys.in_app, Some(false));
 
         // Untyped frames (platform absent) default to the "android" platform and
@@ -1258,14 +1256,14 @@ mod tests {
             function: Some("com.example.MainActivity.onCreate".to_string()),
             ..Default::default()
         };
-        untyped_app.normalize("android", None);
+        untyped_app.normalize("android");
         assert_eq!(untyped_app.in_app, Some(true));
 
         let mut untyped_sys = Frame {
             module: Some("android.os.Handler".to_string()),
             ..Default::default()
         };
-        untyped_sys.normalize("android", None);
+        untyped_sys.normalize("android");
         assert_eq!(untyped_sys.in_app, Some(false));
 
         // JVM frames ("java") are classified by their class module.
@@ -1274,7 +1272,7 @@ mod tests {
             module: Some("android.os.Handler".to_string()),
             ..Default::default()
         };
-        framework.normalize("android", None);
+        framework.normalize("android");
         assert_eq!(framework.in_app, Some(false));
     }
 
@@ -1289,7 +1287,7 @@ mod tests {
             in_app: Some(false), // our rules would say true, but relay wins
             ..Default::default()
         };
-        app.normalize("android", None);
+        app.normalize("android");
         assert_eq!(app.in_app, Some(false));
 
         let mut sys = Frame {
@@ -1297,7 +1295,7 @@ mod tests {
             in_app: Some(true), // our rules would say false, but relay wins
             ..Default::default()
         };
-        sys.normalize("android", None);
+        sys.normalize("android");
         assert_eq!(sys.in_app, Some(true));
     }
 }

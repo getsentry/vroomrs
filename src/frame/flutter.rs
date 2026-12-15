@@ -8,15 +8,15 @@ use regex::Regex;
 
 use super::Frame;
 
-/// Dart sources compiled into the app's AOT snapshot that aren't the application's own code: the
-/// Dart SDK, the Flutter framework, the Sentry SDK and pub-cache dependencies. DWARF uses script
-/// URLs by default (`dart:`, `package:`) and file paths with `--resolve-dwarf-paths`. Third-party
-/// `package:` URLs can't be told apart from the application's own packages, so only known SDK
-/// packages are matched in that form.
+/// Dart SDK, Flutter framework, Sentry SDK and dependency sources in the app's AOT snapshot.
+/// With `--resolve-dwarf-paths`, a pub-cache path identifies a dependency. The default
+/// `package:` URL can also refer to the app's own code, so we only match known SDK names there.
 static DART_FRAMEWORK_SOURCE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
         r"^(?:dart:|package:(?:flutter|sentry|sentry_flutter)/)",
+        // Apps often have their own lib/ui directory. Only match these known dart:ui files.
         r"|^lib/ui/(?:hooks|platform_dispatcher)\.dart$",
+        // A monorepo with its own packages/flutter/lib can share the Flutter SDK's layout.
         r"|(?:^|[/\\])(?:third_party[/\\]dart[/\\]sdk[/\\]lib|packages[/\\]flutter[/\\]lib",
         r"|\.pub-cache|Pub[/\\]Cache)[/\\]",
     ))
@@ -59,18 +59,13 @@ pub(super) fn is_dart_vm_stub(frame: &Frame) -> bool {
 }
 
 /// Whether a Cocoa frame belongs to the Flutter engine or non-app Dart code.
-pub(super) fn is_cocoa_system_frame(
-    frame: &Frame,
-    package: &str,
-    is_flutter_profile: bool,
-) -> bool {
+pub(super) fn is_cocoa_system_frame(frame: &Frame, package: &str, is_cocoa_profile: bool) -> bool {
     match cocoa_framework_executable(package) {
-        // The engine is never user code, whichever SDK sent the profile (e.g. add-to-app
-        // hosts that initialize sentry-cocoa directly).
         Some("Flutter" | "FlutterMacOS") => true,
-        // App.framework holds the app's Dart code alongside the Dart runtime and framework code.
-        Some("App") => {
-            is_flutter_profile && (has_dart_framework_source(frame) || is_dart_vm_stub(frame))
+        // Add-to-app hosts can initialize sentry-cocoa directly, so use the Dart source or
+        // stub name inside App.framework to identify non-app code regardless of the SDK name.
+        Some("App") if is_cocoa_profile => {
+            has_dart_framework_source(frame) || is_dart_vm_stub(frame)
         }
         _ => false,
     }
@@ -101,13 +96,14 @@ mod tests {
     }
 
     fn assert_in_app(mut frame: Frame, expected: bool) {
-        frame.normalize("cocoa", Some("sentry.cocoa.flutter"));
+        frame.normalize("cocoa");
         assert_eq!(frame.in_app, Some(expected), "{frame:?}");
     }
 
     #[test]
     fn cocoa_flutter_engine_ownership() {
         for (package, in_app) in [
+            ("/Demo.app/Frameworks/Flutter.framework/Flutter", false),
             (
                 "/Demo.app/Contents/Frameworks/FlutterMacOS.framework/Versions/A/FlutterMacOS",
                 false,
@@ -139,8 +135,13 @@ mod tests {
             ),
             ("packages/flutter/lib/src/replay/scheduler.dart", false),
             ("/demo/packages/flutter/example/lib/main.dart", true),
+            ("package:provider/src/provider.dart", true),
             (
                 "/home/.pub-cache/hosted/pub.dev/provider-6.1.2/lib/src/provider.dart",
+                false,
+            ),
+            (
+                r"C:\Pub\Cache\hosted\pub.dev\provider-6.1.2\lib\src\provider.dart",
                 false,
             ),
             ("lib/ui/hooks.dart", false),
@@ -164,6 +165,15 @@ mod tests {
         let mut runner = frame("/Demo.app/Runner");
         runner.path = Some("third_party/dart/sdk/lib/async/zone.dart".into());
         assert_in_app(runner, true);
+    }
+
+    #[test]
+    fn dart_rules_only_apply_to_cocoa_profiles() {
+        let mut stub = frame(APP);
+        stub.platform = Some("cocoa".into());
+        stub.function = Some("stub CallToRuntime".into());
+        stub.normalize("javascript");
+        assert_eq!(stub.in_app, Some(true));
     }
 
     #[test]

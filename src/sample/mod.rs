@@ -23,61 +23,32 @@ mod tests {
     use crate::frame::Frame;
     use crate::types::{ChunkInterface, ClientSDK, ProfileInterface};
 
-    fn cocoa_frame(package: &str, function: &str) -> Frame {
-        Frame {
-            platform: Some("cocoa".into()),
-            package: Some(package.into()),
-            function: Some(function.into()),
-            ..Default::default()
-        }
-    }
-
     #[test]
-    fn flutter_app_framework_rules_require_the_flutter_cocoa_sdk() {
-        // The engine is always system code. Only Flutter Cocoa profiles use the Dart rules.
-        for (platform, name, stub_in_app) in [
-            ("cocoa", Some("sentry.cocoa"), true),
-            ("cocoa", Some("sentry.cocoa.react-native"), true),
-            ("cocoa", None, true),
-            ("javascript", Some("sentry.cocoa.flutter"), true),
-            ("cocoa", Some("sentry.cocoa.flutter"), false),
-        ] {
-            let sdk = || {
-                name.map(|name| ClientSDK {
-                    name: name.to_owned(),
-                    version: "1.0".to_owned(),
-                })
-            };
-            let mut profile = SampleProfile {
-                platform: platform.into(),
-                client_sdk: sdk(),
-                ..Default::default()
-            };
-            profile.profile.frames = vec![
-                cocoa_frame(
-                    "/Demo.app/Frameworks/Flutter.framework/Flutter",
-                    "FlutterMain",
-                ),
-                cocoa_frame(
-                    "/Demo.app/Frameworks/App.framework/App",
-                    "stub CallToRuntime",
-                ),
-            ];
-            let mut chunk = SampleChunk {
-                platform: platform.into(),
-                client_sdk: sdk(),
-                ..Default::default()
-            };
-            chunk.profile.frames = profile.profile.frames.clone();
-            profile.normalize();
-            chunk.normalize();
-            for frames in [&profile.profile.frames, &chunk.profile.frames] {
-                assert_eq!(
-                    frames.iter().map(|frame| frame.in_app).collect::<Vec<_>>(),
-                    [Some(false), Some(stub_in_app)],
-                    "{platform} {name:?}"
-                );
-            }
-        }
+    fn flutter_frames_do_not_require_a_flutter_sdk_name() {
+        let stub = Frame {
+            package: Some("/Demo.app/Frameworks/App.framework/App".into()),
+            function: Some("stub CallToRuntime".into()),
+            ..Default::default()
+        };
+
+        let mut profile = SampleProfile {
+            platform: "cocoa".into(),
+            ..Default::default()
+        };
+        profile.profile.frames.push(stub.clone());
+        profile.normalize();
+        assert_eq!(profile.profile.frames[0].in_app, Some(false));
+
+        let mut chunk = SampleChunk {
+            platform: "cocoa".into(),
+            client_sdk: Some(ClientSDK {
+                name: "sentry.cocoa".into(),
+                version: "1.0".into(),
+            }),
+            ..Default::default()
+        };
+        chunk.profile.frames.push(stub);
+        chunk.normalize();
+        assert_eq!(chunk.profile.frames[0].in_app, Some(false));
     }
 }
