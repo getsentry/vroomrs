@@ -413,7 +413,7 @@ fn should_aggregate_frame(frame: &Frame) -> bool {
     }
 
     if let Some(platform) = frame.platform.as_ref() {
-        // Native main wraps the Cocoa run loop, but Dart main can run application code.
+        // Include Dart main because it can contain application startup logic.
         if platform == "cocoa" && frame_function == "main" && !frame.is_in_app_dart_main() {
             return false;
         }
