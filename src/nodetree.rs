@@ -412,16 +412,16 @@ fn should_aggregate_frame(frame: &Frame) -> bool {
         return false;
     }
 
-    // hard coded list of functions that we should not aggregate by
     if let Some(platform) = frame.platform.as_ref() {
         if let Some(function_deny_list) = FUNCTION_DENY_LIST_BY_PLATFORM.get(platform) {
-            if function_deny_list.contains(frame_function) {
+            // Include Dart main because it can contain application startup logic.
+            if function_deny_list.contains(frame_function)
+                && !(platform == "cocoa" && frame.is_in_app_dart_main())
+            {
                 return false;
             }
         }
-    }
 
-    if let Some(platform) = frame.platform.as_ref() {
         if OBFUSCATION_SUPPORTED_PLATFORMS.contains(platform) {
             /*
                 There are 4 possible deobfuscation statuses
@@ -572,6 +572,37 @@ mod tests {
                 "test `{}` failed",
                 test.name
             );
+        }
+    }
+
+    #[test]
+    fn test_cocoa_main_function_metrics() {
+        let app = "/Demo.app/Frameworks/App.framework/App";
+        for (package, source, in_app, expected) in [
+            (app, "lib/main.dart", None, Some(10)),
+            (app, "lib/main.dart", Some(false), None),
+            (app, "package:flutter/src/main.dart", None, None),
+            ("/Demo.app/Runner", "main.swift", Some(true), None),
+        ] {
+            let mut frame = Frame {
+                function: Some("main".into()),
+                package: Some(package.into()),
+                path: Some(source.into()),
+                in_app,
+                data: Some(Data {
+                    symbolicator_status: Some("symbolicated".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            frame.normalize("cocoa");
+            let node = Node::from_frame(&frame, 0, 10, 0);
+            let mut functions = HashMap::new();
+            node.borrow()
+                .collect_functions(&mut functions, "1", 1, 1, true, true, false, None);
+
+            let main = functions.get(&frame.fingerprint(None));
+            assert_eq!(main.map(|f| f.sum_self_time_ns), expected, "{frame:?}");
         }
     }
 

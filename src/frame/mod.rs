@@ -344,9 +344,12 @@ impl Frame {
         self.in_app = Some(is_application);
     }
 
-    #[allow(dead_code)]
-    fn is_in_app(&self) -> bool {
-        self.in_app.unwrap_or(false)
+    pub(crate) fn is_in_app_dart_main(&self) -> bool {
+        self.in_app == Some(true)
+            && self
+                .package
+                .as_deref()
+                .is_some_and(|package| flutter::is_dart_main(self, package))
     }
 
     fn set_platform(&mut self, p: &str) {
