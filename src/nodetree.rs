@@ -413,9 +413,13 @@ fn should_aggregate_frame(frame: &Frame) -> bool {
     }
 
     if let Some(platform) = frame.platform.as_ref() {
-        // Include Dart main because it can contain application startup logic.
-        if platform == "cocoa" && frame_function == "main" && !frame.is_in_app_dart_main() {
-            return false;
+        if let Some(function_deny_list) = FUNCTION_DENY_LIST_BY_PLATFORM.get(platform) {
+            // Include Dart main because it can contain application startup logic.
+            if function_deny_list.contains(frame_function)
+                && !(platform == "cocoa" && frame.is_in_app_dart_main())
+            {
+                return false;
+            }
         }
 
         if OBFUSCATION_SUPPORTED_PLATFORMS.contains(platform) {
@@ -476,6 +480,9 @@ fn is_symbolicated_frame(frame: &Frame) -> bool {
             .is_some_and(|status| status == "symbolicated")
     })
 }
+
+pub(crate) static FUNCTION_DENY_LIST_BY_PLATFORM: LazyLock<HashMap<String, HashSet<&'static str>>> =
+    LazyLock::new(|| HashMap::from([("cocoa".to_string(), HashSet::from(["main"]))]));
 
 pub(crate) static OBFUSCATION_SUPPORTED_PLATFORMS: LazyLock<HashSet<String>> =
     LazyLock::new(|| HashSet::from(["android".to_string(), "java".to_string()]));
