@@ -1,3 +1,4 @@
+mod flutter;
 mod python_std_lib;
 
 use std::{collections::HashSet, hash::Hasher, sync::LazyLock};
@@ -215,11 +216,16 @@ impl Frame {
                 .is_some_and(|path| path.is_empty() || !JS_SYSTEM_PACKAGE_REGEX.is_match(path))
     }
 
-    fn is_cocoa_application_frame(&self) -> bool {
+    fn is_cocoa_application_frame(&self, is_cocoa_profile: bool) -> bool {
+        let Some(package) = self.package.as_deref() else {
+            return false;
+        };
         let (is_main, _) = self.is_main();
-        if is_main {
-            // the main frame is found in the user package but should be treated
-            // as a system frame as it does not contain any user code
+        if is_main && !(is_cocoa_profile && flutter::is_dart_main(self, package)) {
+            return false;
+        }
+
+        if flutter::is_cocoa_system_frame(self, package, is_cocoa_profile) {
             return false;
         }
 
@@ -229,9 +235,7 @@ impl Frame {
             return false;
         }
 
-        self.package
-            .as_ref()
-            .is_some_and(|package| is_cocoa_application_package(package))
+        is_cocoa_application_package(package)
     }
 
     fn is_rust_application_frame(&self) -> bool {
@@ -327,7 +331,7 @@ impl Frame {
         let is_application = match self.platform.as_ref().unwrap().as_str() {
             "node" => self.is_node_application_frame(),
             "javascript" => self.is_javascript_application_frame(),
-            "cocoa" => self.is_cocoa_application_frame(),
+            "cocoa" => self.is_cocoa_application_frame(p == "cocoa"),
             "rust" => self.is_rust_application_frame(),
             "python" => self.is_python_application_frame(),
             "php" => self.is_php_application_frame(),
@@ -489,7 +493,7 @@ mod tests {
         ];
 
         for test_case in test_cases {
-            let is_app = test_case.frame.is_cocoa_application_frame();
+            let is_app = test_case.frame.is_cocoa_application_frame(true);
             assert_eq!(
                 is_app, test_case.is_application,
                 "test: {}\nexpected: {} - got: {}",
