@@ -225,15 +225,16 @@ impl Frame {
             return false;
         }
 
+        if flutter::is_cocoa_system_frame(self, package, is_cocoa_profile) {
+            return false;
+        }
+
         // Some packages are known to be system packages.
         // If we detect them, mark them as a system frame immediately.
         if COCOA_SYSTEM_PACKAGE.contains(self.module_or_package().as_str()) {
             return false;
         }
 
-        if flutter::is_cocoa_system_frame(self, package, is_cocoa_profile) {
-            return false;
-        }
         is_cocoa_application_package(package)
     }
 
